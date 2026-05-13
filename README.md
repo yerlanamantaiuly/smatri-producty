@@ -6,7 +6,9 @@
 
 ## Demo
 
-![demo screenshot](https://raw.githubusercontent.com/placeholder/redbull-detector/main/demo.png)
+| RED BULL ✅ | НЕ RED BULL ❌ |
+|:-----------:|:--------------:|
+| ![redbull detected](images/redbull1.PNG) | ![not redbull](images/redbull2.PNG) |
 
 ## Stack
 

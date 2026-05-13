@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Red Bull Detector</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: #0a0a0a;
+      color: #fff;
+      font-family: 'Segoe UI', sans-serif;
+      padding: 24px;
+    }
+
+    h1 {
+      font-size: 2rem;
+      font-weight: 800;
+      letter-spacing: -0.5px;
+      margin-bottom: 8px;
+    }
+
+    .subtitle {
+      color: #666;
+      margin-bottom: 40px;
+      font-size: 0.95rem;
+    }
+
+    .card {
+      background: #141414;
+      border: 1px solid #222;
+      border-radius: 20px;
+      padding: 32px;
+      width: 100%;
+      max-width: 460px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 24px;
+    }
+
+    .drop-zone {
+      width: 100%;
+      border: 2px dashed #333;
+      border-radius: 14px;
+      padding: 40px 20px;
+      text-align: center;
+      cursor: pointer;
+      transition: border-color 0.2s, background 0.2s;
+      position: relative;
+    }
+
+    .drop-zone:hover, .drop-zone.drag-over {
+      border-color: #c8a800;
+      background: #1a1800;
+    }
+
+    .drop-zone input[type="file"] {
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      cursor: pointer;
+      width: 100%;
+      height: 100%;
+    }
+
+    .drop-zone .icon { font-size: 2.5rem; margin-bottom: 12px; }
+    .drop-zone .hint { color: #555; font-size: 0.85rem; margin-top: 6px; }
+
+    #preview {
+      width: 100%;
+      max-height: 280px;
+      object-fit: contain;
+      border-radius: 12px;
+      display: none;
+      background: #000;
+    }
+
+    .btn {
+      width: 100%;
+      padding: 14px;
+      border: none;
+      border-radius: 12px;
+      font-size: 1rem;
+      font-weight: 700;
+      cursor: pointer;
+      background: #c8a800;
+      color: #000;
+      transition: opacity 0.2s;
+      display: none;
+    }
+
+    .btn:hover { opacity: 0.85; }
+    .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+    .result {
+      width: 100%;
+      border-radius: 14px;
+      padding: 24px;
+      text-align: center;
+      display: none;
+      animation: pop 0.3s ease;
+    }
+
+    @keyframes pop {
+      from { transform: scale(0.9); opacity: 0; }
+      to   { transform: scale(1);   opacity: 1; }
+    }
+
+    .result.yes { background: #0d2e0a; border: 1px solid #2a7a22; }
+    .result.no  { background: #2e0a0a; border: 1px solid #7a2222; }
+
+    .result .emoji { font-size: 3rem; margin-bottom: 10px; }
+    .result .label { font-size: 1.6rem; font-weight: 800; }
+    .result .raw   { font-size: 0.8rem; color: #666; margin-top: 6px; }
+
+    .loader {
+      display: none;
+      width: 28px; height: 28px;
+      border: 3px solid #333;
+      border-top-color: #c8a800;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+  </style>
+</head>
+<body>
+
+  <h1>Red Bull Detector</h1>
+  <p class="subtitle">Загрузи фото — узнаем, Red Bull это или нет</p>
+
+  <div class="card">
+    <div class="drop-zone" id="dropZone">
+      <input type="file" id="fileInput" accept="image/*" />
+      <div class="icon">📷</div>
+      <div>Нажми или перетащи фото сюда</div>
+      <div class="hint">JPG, PNG, WEBP</div>
+    </div>
+
+    <img id="preview" alt="preview" />
+
+    <button class="btn" id="checkBtn">Проверить</button>
+
+    <div class="loader" id="loader"></div>
+
+    <div class="result" id="result">
+      <div class="emoji" id="resultEmoji"></div>
+      <div class="label" id="resultLabel"></div>
+      <div class="raw" id="resultRaw"></div>
+    </div>
+  </div>
+
+  <script>
+    const fileInput = document.getElementById('fileInput');
+    const dropZone  = document.getElementById('dropZone');
+    const preview   = document.getElementById('preview');
+    const checkBtn  = document.getElementById('checkBtn');
+    const loader    = document.getElementById('loader');
+    const result    = document.getElementById('result');
+
+    let selectedFile = null;
+
+    function showPreview(file) {
+      selectedFile = file;
+      const reader = new FileReader();
+      reader.onload = e => {
+        preview.src = e.target.result;
+        preview.style.display = 'block';
+        checkBtn.style.display = 'block';
+        result.style.display = 'none';
+      };
+      reader.readAsDataURL(file);
+    }
+
+    fileInput.addEventListener('change', e => {
+      if (e.target.files[0]) showPreview(e.target.files[0]);
+    });
+
+    dropZone.addEventListener('dragover', e => {
+      e.preventDefault();
+      dropZone.classList.add('drag-over');
+    });
+    dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag-over'));
+    dropZone.addEventListener('drop', e => {
+      e.preventDefault();
+      dropZone.classList.remove('drag-over');
+      const file = e.dataTransfer.files[0];
+      if (file && file.type.startsWith('image/')) showPreview(file);
+    });
+
+    checkBtn.addEventListener('click', async () => {
+      if (!selectedFile) return;
+
+      checkBtn.disabled = true;
+      loader.style.display = 'block';
+      result.style.display = 'none';
+
+      const formData = new FormData();
+      formData.append('file', selectedFile);
+
+      try {
+        const res  = await fetch('/classify', { method: 'POST', body: formData });
+        const data = await res.json();
+
+        result.className = 'result ' + (data.is_redbull ? 'yes' : 'no');
+        document.getElementById('resultEmoji').textContent = data.is_redbull ? '🐂' : '❌';
+        document.getElementById('resultLabel').textContent = data.is_redbull ? 'RED BULL!' : 'НЕ RED BULL';
+        document.getElementById('resultRaw').textContent   = `Ответ модели: ${data.result}`;
+        result.style.display = 'block';
+      } catch {
+        alert('Ошибка при запросе. Проверь сервер.');
+      } finally {
+        checkBtn.disabled = false;
+        loader.style.display = 'none';
+      }
+    });
+  </script>
+</body>
+</html>
